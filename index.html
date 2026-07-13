@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>オレモンの脱出ゲーム - 究極の最終版</title>
+    <style>
+        body {
+            margin: 0; padding: 0; background-color: #050505;
+            font-family: 'Palatino Linotype', 'Book Antiqua', Palatino, serif; 
+            color: #eee; user-select: none; display: flex; justify-content: center; align-items: center; height: 100vh;
+        }
+
+        /* ---------------- ゲーム枠（豪華なUIフレーム） ---------------- */
+        #game-wrapper {
+            width: 800px; height: 600px; display: flex; flex-direction: column;
+            border: 4px solid #d4af37; 
+            border-radius: 12px; box-shadow: 0 0 50px rgba(212, 175, 55, 0.3), 0 0 20px black;
+            background-color: black; position: relative; overflow: hidden;
+            outline: 6px solid #1a1a1a; outline-offset: -10px;
+        }
+
+        /* ---------------- スタート画面 ---------------- */
+        #start-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at center 30%, #2a3b5c 0%, #0a1128 60%, #050510 100%);
+            display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 500;
+        }
+        #start-screen::before {
+            content: ''; position: absolute; width: 100%; height: 100%;
+            background-image: radial-gradient(white 1px, transparent 1px), radial-gradient(rgba(255,255,255,0.8) 1px, transparent 1px);
+            background-size: 50px 50px, 100px 100px; background-position: 0 0, 25px 25px;
+            opacity: 0.3; pointer-events: none;
+        }
+        #start-screen h1 {
+            color: #fff8dc; font-size: 46px; margin-bottom: 20px;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 1), 0 5px 5px rgba(0,0,0,0.8);
+            letter-spacing: 5px; font-weight: normal; border-bottom: 2px solid rgba(255,215,0,0.5); padding-bottom: 10px;
+        }
+        #start-screen p { color: #dcdcdc; margin-bottom: 40px; text-align: center; line-height: 2; font-size: 16px; text-shadow: 0 2px 4px black; }
+        
+        .file-upload-btn {
+            background: linear-gradient(135deg, #f6d365 0%, #fda085 100%); padding: 15px 50px; color: #333;
+            border: 2px solid #fff; border-radius: 4px; cursor: pointer; font-size: 20px; font-weight: bold;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5), inset 0 0 10px rgba(255,255,255,0.8); transition: all 0.2s;
+            position: relative; overflow: hidden;
+        }
+        .file-upload-btn:active { transform: scale(0.95); box-shadow: 0 2px 5px rgba(0,0,0,0.5); }
+        #image-upload { display: none; }
+
+        #fade-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: #fff; opacity: 0; display: none; z-index: 400; transition: opacity 1.5s ease-in-out;
+        }
+
+        /* ---------------- 背景・床の超絶ディテール ---------------- */
+        #scene-background { flex: 1; position: relative; cursor: crosshair; overflow: hidden; transition: background 1.5s; }
+
+        /* ================= ステージ1（秘境/古代遺跡風） ================= */
+        .bg-stage1 { background: radial-gradient(circle at 50% 20%, #1e2a47 0%, #0d1326 60%, #050812 100%); box-shadow: inset 0 0 100px rgba(0,0,0,1); }
+        .bg-stage1::before {
+            content: ''; position: absolute; top: 5%; left: 50%; transform: translateX(-50%); width: 400px; height: 400px; border-radius: 50%;
+            border: 2px dashed rgba(100, 255, 218, 0.3); box-shadow: 0 0 60px rgba(100, 255, 218, 0.1), inset 0 0 60px rgba(100, 255, 218, 0.1);
+            background: repeating-conic-gradient(from 0deg, transparent 0deg 10deg, rgba(100,255,218,0.05) 10deg 20deg); z-index: 0; pointer-events: none;
+        }
+        .bg-stage1::after {
+            content: ''; position: absolute; bottom: 0; width: 100%; height: 35%;
+            background: perspective(500px) rotateX(60deg) repeating-linear-gradient(0deg, transparent, transparent 38px, rgba(100, 255, 218, 0.2) 38px, rgba(100, 255, 218, 0.2) 40px),
+                        perspective(500px) rotateX(60deg) repeating-linear-gradient(90deg, transparent, transparent 38px, rgba(100, 255, 218, 0.2) 38px, rgba(100, 255, 218, 0.2) 40px),
+                        linear-gradient(to bottom, #111827 0%, #0b0f19 100%);
+            border-top: 2px solid rgba(100, 255, 218, 0.5); box-shadow: 0 -10px 30px rgba(100, 255, 218, 0.1); pointer-events: none; z-index: 1; transform-origin: bottom;
+        }
+
+        /* ================= ステージ2（豪華な洋館/お茶会風） ================= */
+        .bg-stage2 { background: linear-gradient(135deg, rgba(255,255,255,0.4) 0%, transparent 50%), repeating-linear-gradient(45deg, #fffcfd 0px, #fffcfd 20px, #fff2f6 20px, #fff2f6 40px); }
+        .bg-stage2::before { content: ''; position: absolute; top: 0; width: 100%; height: 30px; background: linear-gradient(to bottom, #fce4ec, transparent); border-bottom: 5px double #f8bbd0; z-index: 1; pointer-events: none; }
+        .bg-stage2::after { content: ''; position: absolute; bottom: 0; width: 100%; height: 35%; background: radial-gradient(ellipse at top, rgba(255,255,255,0.6) 0%, transparent 60%), linear-gradient(to bottom, #f8bbd0 0%, #f48fb1 100%); border-top: 8px ridge #fff; box-shadow: 0 -5px 15px rgba(0,0,0,0.1); pointer-events: none; z-index: 1; }
+
+        /* ================= ステージ3（大自然・神秘の木漏れ日森） ================= */
+        .bg-stage3 { 
+            background: radial-gradient(circle at 50% 30%, #166534 0%, #064e3b 50%, #022c22 100%);
+            box-shadow: inset 0 0 100px rgba(0, 0, 0, 0.9);
+        }
+        /* 木漏れ日と蛍のパーティクル */
+        .bg-stage3::before {
+            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-image: 
+                radial-gradient(rgba(253, 224, 71, 0.3) 2px, transparent 4px),
+                radial-gradient(rgba(134, 239, 172, 0.2) 3px, transparent 6px);
+            background-size: 100px 100px, 150px 150px; background-position: 0 0, 50px 50px;
+            pointer-events: none; z-index: 0; animation: fireflies 10s infinite alternate;
+        }
+        @keyframes fireflies { 0% { opacity: 0.5; transform: translateY(0); } 100% { opacity: 1; transform: translateY(-20px); } }
+        /* 豊かな大自然の緑の絨毯 */
+        .bg-stage3::after {
+            content: ''; position: absolute; bottom: 0; width: 100%; height: 35%;
+            background: 
+                radial-gradient(ellipse at center, rgba(34, 197, 94, 0.2) 0%, transparent 70%),
+                linear-gradient(to bottom, #14532d 0%, #064e3b 30%, #022c22 100%);
+            border-top: 8px solid #16a34a; box-shadow: 0 -10px 40px rgba(22, 163, 74, 0.4);
+            pointer-events: none; z-index: 1;
+        }
+
+        /* ---------------- アイテム共通設定 ---------------- */
+        .item-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+        .interactive { position: absolute; cursor: pointer; transition: all 0.2s; pointer-events: auto; }
+        .interactive:hover { filter: drop-shadow(0 0 12px rgba(255, 255, 255, 0.8)) brightness(1.2); transform: translateY(-2px); }
+
+        /* ================= ステージ1のアイテム群 ================= */
+        #item-door-1 { width: 170px; height: 280px; background: linear-gradient(to bottom, #1e2a47, #0b0f19); border: 12px solid #2a3b5c; border-bottom: none; border-radius: 85px 85px 0 0; top: 60px; left: 100px; box-sizing: border-box; box-shadow: 0 15px 30px rgba(0,0,0,0.9), inset 0 0 40px rgba(0,0,0,1), inset 0 0 10px rgba(100, 255, 218, 0.3); z-index: 2; }
+        #item-door-1::before { content: ''; position: absolute; right: 45px; top: 70px; width: 50px; height: 50px; border: 3px solid #059669; border-radius: 5px; transform: rotate(45deg); box-shadow: 0 0 20px #059669, inset 0 0 10px black; }
+        #item-door-1::after { content: '✧'; position: absolute; font-size: 50px; color: #a7f3d0; right: 45px; top: 130px; text-shadow: 0 0 25px #34d399, 0 0 50px #10b981; animation: pulse 2s infinite ease-in-out; }
+        @keyframes pulse { 0% { opacity: 0.5; transform: scale(0.9); } 50% { opacity: 1; transform: scale(1.1); } 100% { opacity: 0.5; transform: scale(0.9); } }
+
+        #item-scroll-1 { width: 90px; height: 120px; background: linear-gradient(135deg, #4b5563, #1f2937); border: 3px solid #9ca3af; border-radius: 10px; top: 60px; left: 350px; color: #d1d5db; font-weight: bold; text-align: center; font-size: 16px; padding-top: 25px; box-sizing: border-box; box-shadow: 0 15px 25px rgba(0,0,0,0.8), 0 0 20px rgba(100,255,218,0.2), inset 0 0 15px rgba(0,0,0,0.8); z-index: 2; animation: float 3s infinite ease-in-out; }
+        #item-scroll-1::before { content: '❖'; position: absolute; font-size: 24px; color: #a7f3d0; top: 5px; left: 33px; text-shadow: 0 0 10px #34d399; }
+
+        #item-altar-1 { width: 220px; height: 100px; background: linear-gradient(to bottom, #374151, #111827); top: 320px; left: 500px; border-top: 15px solid #6b7280; border-radius: 5px 5px 15px 15px; box-shadow: 0 20px 30px rgba(0,0,0,0.9), inset 0 -15px 30px rgba(0,0,0,0.8); z-index: 2; border-bottom: 5px solid #059669; }
+        #item-altar-1::before { content: ''; position: absolute; top: 25px; left: 20px; width: 180px; height: 2px; background: #34d399; box-shadow: 0 0 10px #34d399; }
+        #item-altar-1::after { content: '◬ ◭ ◮'; position: absolute; color: #a7f3d0; width: 100%; text-align: center; top: 40px; font-size: 20px; text-shadow: 0 0 15px #10b981; letter-spacing: 15px; }
+
+        #item-box-1 { width: 120px; height: 85px; background: linear-gradient(to bottom, #78350f, #451a03); border: 4px solid #fef08a; top: 335px; left: 350px; border-radius: 40px 40px 5px 5px; box-shadow: inset 0 30px 0 rgba(251, 191, 36, 0.2), 0 15px 20px rgba(0,0,0,0.9), 0 0 15px rgba(251, 191, 36, 0.3); z-index: 3; }
+        #item-box-1::before { content: ''; position: absolute; width: 100%; height: 8px; background: #ca8a04; top: 35px; left: 0; box-shadow: 0 2px 5px rgba(0,0,0,0.5); }
+        #item-box-1::after { content: ''; position: absolute; width: 22px; height: 28px; background: #111; top: 25px; left: 45px; border-radius: 11px 11px 0 0; border: 3px solid #fde047; box-shadow: 0 0 15px #fde047; }
+
+        /* ================= ステージ2のアイテム群 ================= */
+        #item-door-2 { width: 170px; height: 280px; background: linear-gradient(to right, #ffffff, #fdfbfb, #ffffff); border: 12px solid #fce4ec; border-bottom: none; border-radius: 85px 85px 0 0; top: 60px; left: 100px; box-sizing: border-box; box-shadow: 0 10px 20px rgba(0,0,0,0.1), inset 0 0 40px rgba(244, 143, 177, 0.2); z-index: 2; outline: 3px solid #f8bbd0; outline-offset: -12px; }
+        #item-door-2::before { content: ''; position: absolute; width: 110px; height: 180px; background: rgba(255,240,245,0.5); border: 2px solid #f8bbd0; border-radius: 55px 55px 0 0; top: 25px; left: 15px; box-shadow: inset 0 0 20px white; }
+        #item-door-2::after { content: '♥'; position: absolute; font-size: 50px; color: #ff4081; right: 25px; top: 130px; text-shadow: 2px 2px 0 #f8bbd0, 0 0 15px rgba(255,64,129,0.5); }
+
+        #item-painting-2 { width: 120px; height: 100px; background: radial-gradient(circle, #fff, #ffe0e9); border: 8px ridge #d4af37; border-radius: 5px; top: 50px; left: 350px; color: #ff4081; font-size: 50px; display: flex; justify-content: center; align-items: center; box-shadow: 0 15px 25px rgba(0,0,0,0.15), inset 0 0 15px rgba(255,105,180,0.3); z-index: 2; }
+        #item-table-2 { width: 220px; height: 60px; background: #ffffff; border-radius: 50%; box-shadow: 0 15px 0 #f8bbd0, 0 25px 20px rgba(0,0,0,0.1); top: 330px; left: 500px; z-index: 2; border: 4px solid #fff; }
+        #item-table-2::before { content: ''; position: absolute; width: 220px; height: 30px; border-bottom: 8px dotted #fff; border-radius: 50%; top: 35px; left: -4px; z-index: 3; }
+        #item-table-2::after { content: ''; position: absolute; width: 300px; height: 120px; background: radial-gradient(ellipse, rgba(255,255,255,0.9) 30%, transparent 70%); border-radius: 50%; top: 15px; left: -40px; z-index: -1; pointer-events: none; box-shadow: 0 0 30px rgba(255,255,255,0.8); }
+
+        #item-box-2 { width: 110px; height: 95px; background: linear-gradient(135deg, #ffb6c1, #ff69b4); border: 4px solid #d81b60; border-radius: 8px; top: 320px; left: 350px; box-shadow: 10px 15px 25px rgba(0,0,0,0.2), inset 0 0 20px rgba(255,255,255,0.4); z-index: 3; overflow: visible; }
+        #item-box-2::before { content: ''; position: absolute; width: 26px; height: 100%; background: #fff; left: 38px; top: 0; box-shadow: 2px 0 8px rgba(0,0,0,0.2); }
+        #item-box-2::after { content: ''; position: absolute; width: 100%; height: 26px; background: #fff; top: 32px; left: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+        #present-ribbon { position: absolute; font-size: 55px; top: -45px; left: 22px; z-index: 4; text-shadow: 0 5px 10px rgba(0,0,0,0.3); }
+        #present-keyhole { position: absolute; width: 16px; height: 22px; background: #111; top: 34px; left: 43px; border-radius: 8px 8px 0 0; border: 2px solid #ffd700; z-index: 5; box-shadow: 0 0 10px #ffd700; }
+
+        /* ================= ステージ3のアイテム群 ================= */
+        #item-door-3 {
+            width: 170px; height: 280px; background: linear-gradient(to bottom, #4d2c15, #271408);
+            border: 12px dashed #16a34a; border-bottom: none; border-radius: 85px 85px 0 0; top: 60px; left: 100px; box-sizing: border-box; 
+            box-shadow: 0 15px 30px rgba(0,0,0,0.6), inset 0 0 40px rgba(0,0,0,0.9); z-index: 2;
+        }
+        #item-door-3::before { content: ''; position: absolute; width: 100%; height: 100%; background-image: radial-gradient(rgba(74, 222, 128, 0.2) 4px, transparent 4px); background-size: 20px 20px; border-radius: 80px 80px 0 0; }
+        #item-door-3::after { content: '☀️'; position: absolute; font-size: 50px; color: #fbbf24; right: 45px; top: 120px; text-shadow: 0 0 25px #f59e0b, 0 0 50px #ef4444; }
+
+        /* 苔むした木の立て札 */
+        #item-sign-3 {
+            width: 110px; height: 80px; background: linear-gradient(to bottom, #854d0e, #451a03); border: 4px solid #1e1b4b; border-radius: 6px;
+            top: 180px; left: 350px; color: #fef08a; text-align: center; font-size: 35px; padding-top: 12px; box-sizing: border-box;
+            box-shadow: 5px 12px 20px rgba(0,0,0,0.5), inset 0 0 10px rgba(0,0,0,0.5); z-index: 2;
+        }
+        #item-sign-3::before { content: ''; position: absolute; width: 14px; height: 60px; background: linear-gradient(to right, #5c2e0b, #331401); top: 74px; left: 44px; z-index: -1; box-shadow: 3px 3px 8px rgba(0,0,0,0.4); }
+
+        /* 光り輝く神木 */
+        #item-tree-3 { width: 220px; height: 220px; top: 60px; left: 520px; z-index: 2; }
+        #item-tree-3::after { content: ''; position: absolute; width: 50px; height: 160px; background: linear-gradient(to right, #451a03, #713f12, #451a03); bottom: -100px; left: 85px; border-radius: 10px; box-shadow: 5px 5px 15px rgba(0,0,0,0.8), inset 0 0 10px black; z-index: -1; }
+        #item-tree-3::before { content: '✨'; position: absolute; width: 220px; height: 220px; background: radial-gradient(circle at center, #4ade80 0%, #16a34a 50%, #065f46 100%); border-radius: 50%; top: 0; left: 0; font-size: 60px; color: #fef08a; text-align: center; line-height: 220px; box-shadow: 0 0 60px rgba(74, 222, 128, 0.6), inset 0 -20px 40px rgba(0,0,0,0.6); border: 4px solid #86efac; text-shadow: 0 0 20px white; }
+
+        /* 蔦で守られた宝箱 */
+        #item-box-3 {
+            width: 110px; height: 85px; background: linear-gradient(to bottom, #713f12, #451a03); border: 4px solid #14532d; top: 320px; left: 350px; border-radius: 10px 10px 5px 5px; box-shadow: inset 0 30px 0 rgba(101, 163, 13, 0.2), 8px 8px 20px rgba(0,0,0,0.9); z-index: 3; 
+        }
+        #item-box-3::before { content: ''; position: absolute; width: 100%; height: 6px; background: #22c55e; top: 35px; left: 0; box-shadow: 0 2px 5px rgba(0,0,0,0.5); }
+        #item-box-3::after { content: ''; position: absolute; width: 22px; height: 28px; background: #111; top: 25px; left: 40px; border-radius: 11px 11px 0 0; border: 3px solid #a3e635; box-shadow: 0 0 15px #a3e635; }
+
+        /* ---------------- 主人公・拾えるアイテム ---------------- */
+        #player-char {
+            height: 200px; width: auto; position: absolute; left: 400px; top: 380px;
+            transform: translate(-50%, -100%); pointer-events: none; z-index: 10;
+            filter: drop-shadow(0px 20px 20px rgba(0,0,0,0.8)); transition: left 0.6s ease-out, top 0.6s ease-out;
+        }
+        #player-shadow {
+            width: 120px; height: 20px; background: rgba(0,0,0,0.5); border-radius: 50%;
+            position: absolute; left: 400px; top: 380px; transform: translate(-50%, -50%);
+            z-index: 9; pointer-events: none; transition: left 0.6s ease-out, top 0.6s ease-out; filter: blur(5px);
+        }
+
+        .pickup-item { font-size: 50px; text-shadow: 0 0 20px rgba(255,255,255,0.9); z-index: 20; animation: float 2s infinite ease-in-out; pointer-events: auto; }
+        .card-item {
+            width: 50px; height: 70px; border-radius: 5px; z-index: 20; pointer-events: auto;
+            justify-content: center; align-items: center; font-size: 30px; font-weight: bold;
+            animation: float 2s infinite ease-in-out; box-shadow: 0 0 25px #fff;
+        }
+        @keyframes float { 0% { transform: translateY(0px); } 50% { transform: translateY(-12px); } 100% { transform: translateY(0px); } }
+
+        /* ---------------- UIエリア ---------------- */
+        #ui-overlay {
+            height: 160px; background: rgba(10, 10, 10, 0.95); border-top: 4px solid #d4af37; box-shadow: 0 -10px 20px rgba(0,0,0,0.8); display: flex; box-sizing: border-box; position: relative; z-index: 50; 
+        }
+        #dialogue-box { width: 70%; padding: 25px; box-sizing: border-box; border-right: 2px solid #555; overflow-y: auto; background: linear-gradient(to bottom, rgba(30,30,30,0.8), rgba(0,0,0,0.9)); position: relative; }
+        #dialogue-box::before { content: ''; position: absolute; top: 10px; left: 10px; width: 15px; height: 15px; border-top: 2px solid #d4af37; border-left: 2px solid #d4af37; }
+        #dialogue-box::after { content: ''; position: absolute; bottom: 10px; right: 10px; width: 15px; height: 15px; border-bottom: 2px solid #d4af37; border-right: 2px solid #d4af37; }
+        #dialogue-text { margin: 0; font-size: 18px; line-height: 1.8; color: #fff; text-shadow: 1px 1px 2px black; font-weight: 500; letter-spacing: 1px;}
+        
+        #inventory-box { width: 30%; padding: 15px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; background: linear-gradient(to bottom, rgba(40,30,20,0.9), rgba(10,5,0,0.9)); }
+        #inventory-box h2 { font-size: 18px; margin: 0 0 15px 0; color: #d4af37; border-bottom: 1px solid #d4af37; width: 80%; text-align: center; padding-bottom: 5px; letter-spacing: 4px; text-shadow: 0 0 10px rgba(212,175,55,0.5); }
+        #inventory-list { list-style: none; padding: 0; margin: 0; display: flex; gap: 15px; flex-wrap: wrap; justify-content: center;}
+        .inventory-item { width: 55px; height: 55px; border: 2px solid #d4af37; background: radial-gradient(circle, #3e2723, #1a110d); display: flex; justify-content: center; align-items: center; font-size: 35px; cursor: help; border-radius: 10px; box-shadow: inset 0 0 15px rgba(0,0,0,0.9), 0 0 10px rgba(212,175,55,0.3); transition: 0.2s; }
+        .inventory-item:hover { transform: scale(1.1); box-shadow: 0 0 15px rgba(212,175,55,0.8); }
+
+        /* ---------------- オーバーレイUI ---------------- */
+        .modal-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.85); backdrop-filter: blur(5px); display: none; justify-content: center; align-items: center; z-index: 100; flex-direction: column; }
+        .close-btn { position: absolute; top: 20px; right: 30px; font-size: 60px; color: #d4af37; cursor: pointer; transition: 0.2s; text-shadow: 0 0 15px rgba(212,175,55,0.8); line-height: 1;}
+        .close-btn:hover { color: white; text-shadow: 0 0 20px white; transform: scale(1.1) rotate(90deg); }
+
+        /* キーパッド */
+        #keypad { background: linear-gradient(135deg, #1f2937, #111827); border: 4px solid #d4af37; padding: 30px; border-radius: 10px; width: 320px; box-shadow: 0 0 50px rgba(100, 255, 218, 0.2), inset 0 0 20px black; }
+        #keypad-display { background-color: #050505; border: 2px solid #34d399; color: #34d399; text-shadow: 0 0 15px #10b981; font-size: 45px; font-family: 'Courier New', Courier, monospace; height: 80px; margin-bottom: 30px; display: flex; justify-content: center; align-items: center; letter-spacing: 25px; border-radius: 5px; box-shadow: inset 0 0 15px rgba(16,185,129,0.3); }
+        #keypad-buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; }
+        .key-btn { background: linear-gradient(to bottom, #374151, #1f2937); border: 2px solid #4b5563; color: #e5e7eb; font-size: 28px; padding: 15px; cursor: pointer; border-radius: 5px; box-shadow: 0 4px 0 #111827; font-weight: bold; transition: 0.1s; font-family: 'Palatino Linotype', serif;}
+        .key-btn:active { transform: translateY(4px); box-shadow: none; }
+        .key-btn.p-clear { background: linear-gradient(to bottom, #7f1d1d, #450a0a); border-color: #991b1b; color: #fca5a5; }
+        .key-btn.enter { background: linear-gradient(to bottom, #065f46, #064e3b); border-color: #059669; color: #a7f3d0; }
+
+        /* 神経衰弱ミニゲーム (Stage 2) */
+        #minigame-board { background: linear-gradient(to bottom, #fff0f5, #fce4ec); border: 8px solid #f8bbd0; padding: 30px; border-radius: 15px; box-shadow: 0 0 60px rgba(255, 105, 180, 0.3), inset 0 0 30px rgba(255,255,255,0.8); display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; position: relative; }
+        .mg-card { width: 85px; height: 110px; background: linear-gradient(135deg, #d4af37, #b8860b); border: 3px solid #fff; border-radius: 8px; cursor: pointer; font-size: 50px; display: flex; justify-content: center; align-items: center; box-shadow: 0 5px 15px rgba(0,0,0,0.3); transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1); transform-style: preserve-3d; }
+        .mg-card::before { content: '✧'; color: #fff; font-size: 40px; text-shadow: 0 0 10px rgba(255,255,255,0.8); position: absolute; }
+        .mg-card::after { content: ''; position: absolute; width: 75px; height: 100px; border: 1px dashed rgba(255,255,255,0.5); border-radius: 5px; }
+        .mg-card.flipped { background: #fff; border-color: #f48fb1; transform: rotateY(180deg); cursor: default; box-shadow: 0 0 20px rgba(255,105,180,0.4); }
+        .mg-card span { display: none; transform: rotateY(180deg); }
+        .mg-card.flipped span { display: block; }
+        .mg-card.flipped::before, .mg-card.flipped::after { display: none; }
+        .m3-title-style { color: #fff; font-size: 32px; font-weight: normal; text-shadow: 0 0 15px #f48fb1, 0 0 5px #d81b60; margin-bottom: 25px; letter-spacing: 4px; border-bottom: 2px solid #f48fb1; padding-bottom: 10px;}
+
+        /* マッチ3パズル (Stage 3) */
+        #match3-board { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; background: linear-gradient(to bottom, #064e3b, #022c22); padding: 25px; border-radius: 15px; border: 6px double #34d399; box-shadow: 0 0 50px rgba(16, 185, 129, 0.4), inset 0 0 20px black; }
+        .m3-cell { width: 65px; height: 65px; background: linear-gradient(135deg, #1f2937, #111827); border: 3px solid #4b5563; border-radius: 10px; font-size: 40px; display: flex; justify-content: center; align-items: center; cursor: pointer; transition: 0.2s; box-shadow: inset 0 -4px 8px rgba(0,0,0,0.5); text-shadow: 0 2px 5px black; }
+        .m3-cell.selected { border-color: #34d399; box-shadow: 0 0 20px #34d399, inset 0 0 10px #34d399; transform: scale(1.1); z-index: 10; }
+        #m3-score-display { color: #fde047; font-size: 26px; margin-bottom: 20px; font-weight: bold; text-shadow: 0 0 10px #ca8a04; letter-spacing: 2px;}
+
+        /* ヘビゲーム (Stage 3) */
+        #snake-board-container { background: linear-gradient(to bottom, #713f12, #451a03); padding: 20px; border-radius: 15px; border: 6px solid #a16207; box-shadow: 0 0 40px rgba(161, 98, 7, 0.6); display: flex; flex-direction: column; align-items: center; }
+        #snake-board { display: grid; grid-template-columns: repeat(10, 30px); grid-template-rows: repeat(10, 30px); gap: 1px; background: #022c22; border: 4px solid #064e3b; }
+        .snake-cell { width: 30px; height: 30px; background: rgba(0,0,0,0.3); display: flex; justify-content: center; align-items: center; font-size: 20px; }
+        .snake-body { background: #22c55e; border-radius: 4px; box-shadow: inset 0 0 5px #14532d; }
+        .snake-head { background: #4ade80; border-radius: 6px; box-shadow: 0 0 10px #4ade80; }
+        .snake-food { font-size: 22px; }
+        #snake-controls { display: grid; grid-template-columns: 60px 60px 60px; gap: 5px; margin-top: 20px; justify-content: center;}
+        .dpad-btn { width: 60px; height: 60px; background: #334155; border: 2px solid #64748b; border-radius: 10px; font-size: 24px; color: white; cursor: pointer; display: flex; justify-content: center; align-items: center; box-shadow: 0 4px 0 #1e293b;}
+        .dpad-btn:active { transform: translateY(4px); box-shadow: none; }
+
+        /* ---------------- 完全クリア画面 ---------------- */
+        #clear-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at center, #fffdf0 0%, #fef08a 40%, #ca8a04 100%);
+            display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 1000;
+            display: none; opacity: 0; transition: opacity 3s ease-in;
+        }
+        #clear-screen h1 { color: #d97706; font-size: 70px; margin-bottom: 20px; text-shadow: 0 0 20px white, 2px 2px 0px #fef08a; letter-spacing: 10px; font-weight: bold; }
+        #clear-screen p { color: #854d0e; margin-bottom: 40px; text-align: center; line-height: 2; font-size: 24px; font-weight: bold; text-shadow: 0 0 10px white; }
+        .confetti { position: absolute; width: 10px; height: 10px; background-color: #f00; animation: fall linear infinite; }
+        @keyframes fall { 0% { transform: translateY(-100vh) rotate(0deg); opacity: 1; } 100% { transform: translateY(100vh) rotate(720deg); opacity: 0; } }
+
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+
+    <div id="start-screen">
+        <h1>オレモンの脱出ゲーム</h1>
+        <p>神秘の遺跡から豪華な洋館、そして大自然の森へ——<br>オレモンを導き、謎を解いて脱出しよう！<br>主人公となる画像ファイルを選択してください。</p>
+        <label class="file-upload-btn" for="image-upload">画像ファイルを選ぶ</label>
+        <input type="file" id="image-upload" accept="image/*">
+    </div>
+
+    <div id="fade-overlay"></div>
+
+    <div id="clear-screen">
+        <h1>ESCAPE CLEAR!</h1>
+        <p>脱出成功！<br>オレモンの大冒険、これにて完結！！<br>遊んでくれてありがとう！</p>
+    </div>
+
+    <div id="scene-background" class="bg-stage1" onclick="movePlayer(event)">
+        
+        <div id="item-door-1" class="interactive s1-item" onclick="handleObjectClick(event, 'door1')" title="秘境の扉"></div>
+        <div id="item-scroll-1" class="interactive s1-item" onclick="handleObjectClick(event, 'scroll1')" title="古代の石版"><br>呪<br>文</div>
+        <div id="item-altar-1" class="interactive s1-item" onclick="handleObjectClick(event, 'altar1')" title="遺跡の制御装置"></div>
+        <div id="item-box-1" class="interactive s1-item" onclick="handleObjectClick(event, 'box1')" title="豪華な宝箱"></div>
+        
+        <div id="item-key-1" class="interactive pickup-item s1-item" style="display: none; left: 560px; top: 260px;" onclick="handleObjectClick(event, 'key1')" title="魔法の鍵">🗝️</div>
+        <div id="item-card-1" class="interactive card-item s1-item" style="display: none; background: linear-gradient(135deg, #00acc1, #006064); border: 2px solid #b2ebf2; left: 385px; top: 280px; color: white;" onclick="handleObjectClick(event, 'card1')" title="輝くカード">✧</div>
+
+        <div id="item-door-2" class="interactive s2-item" style="display: none;" onclick="handleObjectClick(event, 'door2')" title="優雅な扉"></div>
+        <div id="item-painting-2" class="interactive s2-item" style="display: none;" onclick="handleObjectClick(event, 'painting2')" title="豪華な絵画">💖</div>
+        <div id="item-table-2" class="interactive s2-item" style="display: none;" onclick="handleObjectClick(event, 'table2')" title="お茶会のテーブル"></div>
+        <div id="item-box-2" class="interactive s2-item" style="display: none;" onclick="handleObjectClick(event, 'box2')" title="高級プレゼント箱">
+            <div id="present-ribbon">🎀</div>
+            <div id="present-keyhole"></div>
+        </div>
+        
+        <div id="item-key-2" class="interactive pickup-item s2-item" style="display: none; left: 560px; top: 270px;" onclick="handleObjectClick(event, 'key2')" title="リボンの鍵">🎀</div>
+        <div id="item-doorKey-2" class="interactive pickup-item s2-item" style="display: none; left: 380px; top: 280px;" onclick="handleObjectClick(event, 'doorKey2')" title="ハートの鍵">💖</div>
+
+        <div id="item-door-3" class="interactive s3-item" style="display: none;" onclick="handleObjectClick(event, 'door3')" title="森の扉"></div>
+        
+        <div id="item-sign-3" class="interactive s3-item" style="display: none;" onclick="handleObjectClick(event, 'sign3')" title="立て札">🌿</div>
+        
+        <div id="item-tree-3" class="interactive s3-item" style="display: none;" onclick="handleObjectClick(event, 'tree3')" title="光り輝く神木"></div>
+        
+        <div id="item-box-3" class="interactive s3-item" style="display: none;" onclick="handleObjectClick(event, 'box3')" title="ツタの宝箱"></div>
+        
+        <div id="item-puzzleKey-3" class="interactive pickup-item s3-item" style="display: none; left: 400px; top: 120px;" onclick="handleObjectClick(event, 'puzzleKey3')" title="光の鍵">✨</div>
+        <div id="item-chestKey-3" class="interactive pickup-item s3-item" style="display: none; left: 600px; top: 200px;" onclick="handleObjectClick(event, 'chestKey3')" title="箱の鍵">🗝️</div>
+        <div id="item-doorKey-3" class="interactive pickup-item s3-item" style="display: none; left: 380px; top: 280px;" onclick="handleObjectClick(event, 'doorKey3')" title="太陽の鍵">☀️</div>
+
+        <div id="player-shadow" style="display:none;"></div>
+        <img id="player-char" src="" alt="オレモン" style="display:none;">
+    </div>
+
+    <div id="ui-overlay">
+        <div id="dialogue-box"><p id="dialogue-text"></p></div>
+        <div id="inventory-box">
+            <h2>持ち物</h2>
+            <ul id="inventory-list"></ul>
+        </div>
+    </div>
+
+    <div id="keypad-overlay" class="modal-overlay">
+        <div class="close-btn" onclick="closeModal('keypad-overlay')">×</div>
+        <div id="keypad">
+            <div id="keypad-display">---</div>
+            <div id="keypad-buttons">
+                <button class="key-btn" onclick="pressKey(1)">1</button>
+                <button class="key-btn" onclick="pressKey(2)">2</button>
+                <button class="key-btn" onclick="pressKey(3)">3</button>
+                <button class="key-btn" onclick="pressKey(4)">4</button>
+                <button class="key-btn" onclick="pressKey(5)">5</button>
+                <button class="key-btn" onclick="pressKey(6)">6</button>
+                <button class="key-btn" onclick="pressKey(7)">7</button>
+                <button class="key-btn" onclick="pressKey(8)">8</button>
+                <button class="key-btn" onclick="pressKey(9)">9</button>
+                <button class="key-btn p-clear" onclick="clearKeypad()">消</button>
+                <button class="key-btn" onclick="pressKey(0)">0</button>
+                <button class="key-btn enter" onclick="submitCode()">解</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="minigame-overlay" class="modal-overlay">
+        <div class="close-btn" onclick="closeModal('minigame-overlay')">×</div>
+        <div class="m3-title-style" style="color:#fff; border-color:#f48fb1; text-shadow:0 0 15px #f48fb1;">✦ 幻影のカード合わせ ✦</div>
+        <div id="minigame-board"></div>
+    </div>
+
+    <div id="snake-overlay" class="modal-overlay">
+        <div class="close-btn" onclick="closeSnakeGame()">×</div>
+        <div class="m3-title-style" style="color:#fde047; border-color:#eab308; text-shadow:0 0 10px #ca8a04;">✦ キノコの試練 ✦</div>
+        <div id="snake-score-display" style="color:white; font-size:24px; margin-bottom:10px;">目標: 5個</div>
+        <div id="snake-board-container">
+            <div id="snake-board"></div>
+            <div id="snake-controls">
+                <div></div>
+                <div class="dpad-btn" onclick="changeSnakeDir('U')">▲</div>
+                <div></div>
+                <div class="dpad-btn" onclick="changeSnakeDir('L')">◀</div>
+                <div class="dpad-btn" onclick="changeSnakeDir('D')">▼</div>
+                <div class="dpad-btn" onclick="changeSnakeDir('R')">▶</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="match3-overlay" class="modal-overlay">
+        <div class="close-btn" onclick="closeModal('match3-overlay')">×</div>
+        <div class="m3-title-style" style="color:#a7f3d0; border-color:#10b981; text-shadow:0 0 15px #10b981;">✦ 大自然の精霊パズル ✦</div>
+        <div id="m3-score-display">魔力スコア: <span id="m3-score-val">0</span> / 1000</div>
+        <div id="match3-board"></div>
+    </div>
+
+</div>
+
+<script>
+    // --- 画像読み込み ---
+    document.getElementById('image-upload').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const playerChar = document.getElementById('player-char');
+                playerChar.src = event.target.result;
+                playerChar.style.display = 'block'; 
+                document.getElementById('player-shadow').style.display = 'block';
+                document.getElementById('start-screen').style.display = 'none';
+                showDialog('s1_start');
+            };
+            reader.readAsDataURL(file);
+        }
+    });
+
+    // --- 移動システム ---
+    let moveTimeout = null;
+    function movePlayerTo(x, y, onComplete) {
+        if(document.getElementById('keypad-overlay').style.display === 'flex' || 
+           document.getElementById('minigame-overlay').style.display === 'flex' ||
+           document.getElementById('snake-overlay').style.display === 'flex' ||
+           document.getElementById('match3-overlay').style.display === 'flex') return;
+
+        const player = document.getElementById('player-char');
+        const shadow = document.getElementById('player-shadow');
+        x = Math.max(80, Math.min(x, 720));
+        y = Math.max(340, Math.min(y, 480)); 
+        player.style.left = x + 'px'; player.style.top = y + 'px';
+        shadow.style.left = x + 'px'; shadow.style.top = y + 'px';
+        
+        if (moveTimeout) clearTimeout(moveTimeout);
+        moveTimeout = setTimeout(() => { if (onComplete) onComplete(); }, 600); 
+    }
+    function movePlayer(event) {
+        const rect = document.getElementById('scene-background').getBoundingClientRect();
+        const clickX = event.clientX - rect.left;
+        const clickY = event.clientY - rect.top;
+        movePlayerTo(clickX, clickY, null);
+    }
+    function handleObjectClick(event, itemId) {
+        event.stopPropagation(); 
+        const el = event.currentTarget;
+        const targetX = el.offsetLeft + (el.offsetWidth / 2);
+        const targetY = el.offsetTop + el.offsetHeight + 15; 
+        movePlayerTo(targetX, targetY, () => { processInteraction(itemId); });
+    }
+
+    // --- ゲーム進行状況の管理 ---
+    const gameState = {
+        currentStage: 1,
+        passwordInput: [],
+        s1: { keyFound: false, keyInInventory: false, boxOpened: false, cardInInventory: false },
+        s2: { mgCleared: false, keyInInventory: false, boxOpened: false, doorKeyInInventory: false },
+        s3: { snakeCleared: false, puzzleKeyInInventory: false, puzzleCleared: false, chestKeyInInventory: false, boxOpened: false, doorKeyInInventory: false }
+    };
+
+    const dialogues = {
+        s1_start: "ここは神秘の古代遺跡……？<br>画面をクリックして移動し、光る場所や怪しいオブジェクトを調べよう。",
+        s1_scroll: "宙に浮く石版だ。魔力で古代文字が浮かび上がっている……。<br>『 炎 (RED) ＝ 弐 』<br>『 水 (BLUE) ＝ 伍 』<br>『 風 (GREEN) ＝ 壱 』",
+        s1_altar: "幾何学模様が浮かぶ遺跡の制御装置だ。触れると微かに振動する。",
+        s1_keyFound: "あ！ 制御装置の上に「魔法の鍵」が出現した！<br>（鍵をクリックして近くに行き、拾おう）",
+        s1_getKey: "「魔法の鍵」を手に入れた！",
+        s1_boxLocked: "豪華な金装飾の宝箱だ。強力な魔法の錠前がかかっている……。",
+        s1_boxOpened: "鍵を差し込むと、宝箱の封印が解け開いた！<br>中から「輝くカード」が浮かび上がってきたぞ！",
+        s1_boxEmpty: "宝箱はすでに空っぽだ。",
+        s1_getCard: "「輝く魔法のカード」を手に入れた！<br>（右の持ち物欄からカードをクリックして確認しよう）",
+        s1_cardHint: "手に入れたカードを見てみよう。<br>『 水 』 ➡ 『 風 』 ➡ 『 炎 』 の順番で魔法陣が描かれている。",
+        s1_doorLocked: "遺跡の奥へ続く巨大な扉だ。古代の石版が埋め込まれている。",
+        s1_doorOpen: "ゴゴゴゴ……！ 見事、石版の暗号が解けた！ 魔法の封印が消滅し、扉が開いたぞ！",
+        s1_escapeWin: "やったぁ！ 扉の奥へ進もう！",
+
+        s2_start: "うわっ！ 扉を抜けたら、今度はすごく豪華なお部屋に出たよ。<br>ここも扉には鍵穴があるみたい。脱出の手がかりを探そう！",
+        s2_painting: "豪華な金色の額縁に『💖』が描かれている。<br>お部屋の雰囲気にぴったりでとても綺麗だ。",
+        s2_table: "真っ白な丸テーブルだ。上に魔法のカードゲームが用意されている！<br>遊んでみよう。",
+        s2_mgCleared: "見事ゲームクリア！ テーブルの中から「リボンの鍵」が出てきた！<br>（クリックして拾おう）",
+        s2_mgAlready: "カードゲームはもうクリアしたよ。",
+        s2_getKey: "「リボンの鍵」を手に入れた！<br>これでプレゼントボックスを開けられるかも！",
+        s2_boxLocked: "高級そうなプレゼントボックスだ。太いリボンで結ばれていて、鍵穴がついている。",
+        s2_boxOpened: "持っていた鍵を開けると、箱がポンッ！と開いた。<br>中から扉を開けるための「ハートの鍵」が出てきた！",
+        s2_boxEmpty: "プレゼントボックスはもう空っぽだ。",
+        s2_getDoorKey: "「ハートの鍵」を手に入れた！<br>これで扉を開けて次のエリアへ進もう！",
+        s2_doorLocked: "優雅な白い扉だ。ハート型の鍵穴がついている。",
+        s2_doorOpen: "ガチャリ♪ ハートの鍵がぴったりハマった！ 扉が開いたぞ！",
+        s2_escapeWin: "やったぁ！ 扉の奥から眩しい緑の光が差している！",
+        
+        s3_start: "扉の先は、光あふれる神秘的な大自然の森だった！<br>ここが最後の部屋みたい。順序立てて森の謎を解き明かそう！",
+        s3_sign: "苔むした木の立て札だ。<br>文字ではなく、キノコ🍄の試練が封印されているようだ。",
+        s3_signCleared: "立て札の試練は見事達成した。",
+        s3_getPuzzleKey: "「光の鍵✨」を手に入れた！<br>これで神木の封印が解けるはずだ！",
+        s3_treeLocked: "光り輝く神木だ。不思議な力で守られていて触れられない。<br>「光の鍵✨」が必要なようだ。",
+        s3_treeUnlock: "光の鍵の力が神木に吸い込まれていく……！<br>神木のパズルが解放された！",
+        s3_puzzleCleared: "大樹の魔力が満ちた！<br>神木から「箱の鍵🗝️」が出現したぞ！",
+        s3_treeCleared: "神木の魔力は完全に満ちている。",
+        s3_getChestKey: "「箱の鍵🗝️」を手に入れた！<br>これで森の宝箱が開けられるはずだ！",
+        s3_boxLocked: "ツタで固く守られた宝箱だ。<br>開けるには「箱の鍵🗝️」が必要だ。",
+        s3_boxOpened: "箱の鍵の力でツタがほどけ、宝箱が開いた！<br>中から「太陽の鍵☀️」が出てきたぞ！",
+        s3_boxEmpty: "ツタの宝箱はもう空っぽだ。",
+        s3_getDoorKey: "「太陽の鍵」を手に入れた！<br>ついに森の扉が開くぞ！",
+        s3_doorLocked: "太い蔓（つる）に覆われた森の扉だ。太陽のマークの窪みがある。<br>扉を開くための鍵が必要だ。",
+        s3_doorOpen: "ガチャリ♪ 太陽の鍵が輝き、蔓がほどけて扉が開いたぞ！",
+        s3_escapeWin: "やったぁ！ ついに完全に外の世界へ脱出できたよ！<br>オレモンの大冒険、これにてクリア！！ 本当にありがとう！",
+
+        wrongCode: "……何も起こらない。<br>暗号の数字が間違っているようだ。",
+        mg_dud: "うわっ！ ハズレのオバケ👻を引いてしまった！<br>カードの魔力が散って裏返っちゃう！"
+    };
+
+    function showDialog(textKey) {
+        const text = dialogues[textKey] || textKey;
+        document.getElementById('dialogue-text').innerHTML = text;
+    }
+
+    // --- クリックイベント処理 ---
+    function processInteraction(itemId) {
+        switch(itemId) {
+            // ステージ1
+            case 'scroll1': showDialog('s1_scroll'); break;
+            case 'altar1':
+                if (!gameState.s1.keyFound) { showDialog('s1_keyFound'); gameState.s1.keyFound = true; document.getElementById('item-key-1').style.display = 'block'; } else showDialog('s1_altar'); break;
+            case 'key1':
+                if (!gameState.s1.keyInInventory) { addToInventory('key', 1); showDialog('s1_getKey'); document.getElementById('item-key-1').style.display = 'none'; } break;
+            case 'box1':
+                if (!gameState.s1.boxOpened) {
+                    if (gameState.s1.keyInInventory) {
+                        gameState.s1.boxOpened = true; removeFromInventory('key', 1); showDialog('s1_boxOpened');
+                        document.getElementById('item-box-1').style.borderRadius = "0"; document.getElementById('item-box-1').style.borderTop = "none";
+                        document.getElementById('item-card-1').style.display = 'flex';
+                    } else showDialog('s1_boxLocked');
+                } else if (!gameState.s1.cardInInventory) showDialog('s1_boxOpened'); else showDialog('s1_boxEmpty'); break;
+            case 'card1':
+                if (!gameState.s1.cardInInventory) { addToInventory('card', 1); showDialog('s1_getCard'); document.getElementById('item-card-1').style.display = 'none'; } break;
+            case 'door1': openKeypad(); break;
+
+            // ステージ2
+            case 'painting2': showDialog('s2_painting'); break;
+            case 'table2':
+                if (!gameState.s2.mgCleared) { showDialog('s2_table'); openMiniGame(); } else {
+                    if(document.getElementById('item-key-2').style.display === 'block') showDialog('s2_mgCleared');
+                    else showDialog('s2_mgAlready');
+                } break;
+            case 'key2':
+                if (!gameState.s2.keyInInventory) { addToInventory('key', 2); showDialog('s2_getKey'); document.getElementById('item-key-2').style.display = 'none'; } break;
+            case 'box2':
+                if (!gameState.s2.boxOpened) {
+                    if (gameState.s2.keyInInventory) {
+                        gameState.s2.boxOpened = true; removeFromInventory('key', 2); showDialog('s2_boxOpened');
+                        document.getElementById('present-ribbon').style.display = "none"; document.getElementById('present-keyhole').style.display = "none";
+                        document.getElementById('item-doorKey-2').style.display = 'flex'; 
+                    } else showDialog('s2_boxLocked');
+                } else if (!gameState.s2.doorKeyInInventory) showDialog('s2_boxOpened'); else showDialog('s2_boxEmpty'); break;
+            case 'doorKey2':
+                if (!gameState.s2.doorKeyInInventory) { addToInventory('doorKey', 2); showDialog('s2_getDoorKey'); document.getElementById('item-doorKey-2').style.display = 'none'; } break;
+            case 'door2':
+                if (gameState.s2.doorKeyInInventory) { showDialog('s2_doorOpen'); winStage2(); } else showDialog('s2_doorLocked'); break;
+
+            // ステージ3
+            case 'sign3': 
+                if(!gameState.s3.snakeCleared) { showDialog('s3_sign'); openSnakeGame(); }
+                else {
+                    if(document.getElementById('item-puzzleKey-3').style.display === 'block') showDialog('s3_signCleared');
+                    else showDialog('s3_signCleared');
+                } break;
+            case 'puzzleKey3':
+                if (!gameState.s3.puzzleKeyInInventory) { addToInventory('puzzleKey', 3); showDialog('s3_getPuzzleKey'); document.getElementById('item-puzzleKey-3').style.display = 'none'; } break;
+            case 'tree3':
+                if(!gameState.s3.puzzleCleared) {
+                    if(gameState.s3.puzzleKeyInInventory) {
+                        removeFromInventory('puzzleKey', 3);
+                        showDialog('s3_treeUnlock');
+                        setTimeout(() => { startMatch3(); }, 1500);
+                    } else {
+                        showDialog('s3_treeLocked');
+                    }
+                } else {
+                    if(document.getElementById('item-chestKey-3').style.display === 'block') showDialog('s3_treeCleared');
+                    else showDialog('s3_treeCleared');
+                } break;
+            case 'chestKey3':
+                if (!gameState.s3.chestKeyInInventory) { addToInventory('chestKey', 3); showDialog('s3_getChestKey'); document.getElementById('item-chestKey-3').style.display = 'none'; } break;
+            case 'box3':
+                if (!gameState.s3.boxOpened) {
+                    if (gameState.s3.chestKeyInInventory) {
+                        gameState.s3.boxOpened = true; removeFromInventory('chestKey', 3); showDialog('s3_boxOpened');
+                        document.getElementById('item-box-3').style.borderRadius = "0"; document.getElementById('item-box-3').style.borderTop = "none";
+                        document.getElementById('item-doorKey-3').style.display = 'flex'; 
+                    } else showDialog('s3_boxLocked');
+                } else if (!gameState.s3.doorKeyInInventory) showDialog('s3_boxOpened'); else showDialog('s3_boxEmpty'); break;
+            case 'doorKey3':
+                if (!gameState.s3.doorKeyInInventory) { addToInventory('doorKey', 3); showDialog('s3_getDoorKey'); document.getElementById('item-doorKey-3').style.display = 'none'; } break;
+            case 'door3':
+                if (gameState.s3.doorKeyInInventory) { showDialog('s3_doorOpen'); winStage3(); } else showDialog('s3_doorLocked'); break;
+        }
+    }
+
+    // --- 持ち物管理 ---
+    function addToInventory(itemType, stage) {
+        const list = document.getElementById('inventory-list');
+        const li = document.createElement('li');
+        li.className = `inventory-item ${itemType}-${stage}`;
+        
+        if (stage === 1) {
+            if (itemType === 'key') { gameState.s1.keyInInventory = true; li.innerText = '🗝️'; li.onclick = () => showDialog('s1_boxLocked'); } 
+            else if (itemType === 'card') { gameState.s1.cardInInventory = true; li.innerText = '✧'; li.style.color = '#00ffff'; li.onclick = () => showDialog('s1_cardHint'); }
+        } else if (stage === 2) {
+            if (itemType === 'key') { gameState.s2.keyInInventory = true; li.innerText = '🎀'; li.onclick = () => showDialog('s2_boxLocked'); } 
+            else if (itemType === 'doorKey') { gameState.s2.doorKeyInInventory = true; li.innerText = '💖'; li.style.color = '#ff4081'; li.onclick = () => showDialog('s2_doorLocked'); }
+        } else if (stage === 3) {
+            if (itemType === 'puzzleKey') { gameState.s3.puzzleKeyInInventory = true; li.innerText = '✨'; li.style.color = '#fef08a'; li.onclick = () => showDialog('s3_treeLocked'); } 
+            else if (itemType === 'chestKey') { gameState.s3.chestKeyInInventory = true; li.innerText = '🗝️'; li.style.color = '#d1d5db'; li.onclick = () => showDialog('s3_boxLocked'); } 
+            else if (itemType === 'doorKey') { gameState.s3.doorKeyInInventory = true; li.innerText = '☀️'; li.style.color = '#fbbf24'; li.onclick = () => showDialog('s3_doorLocked'); } 
+        }
+        list.appendChild(li);
+    }
+    function removeFromInventory(itemType, stage) {
+        if (stage === 1) { if(itemType==='key') gameState.s1.keyInInventory = false; }
+        else if (stage === 2) { if(itemType==='key') gameState.s2.keyInInventory = false; }
+        else if (stage === 3) { 
+            if(itemType==='puzzleKey') gameState.s3.puzzleKeyInInventory = false; 
+            if(itemType==='chestKey') gameState.s3.chestKeyInInventory = false; 
+        }
+        const list = document.getElementById('inventory-list');
+        const items = list.getElementsByClassName(`${itemType}-${stage}`);
+        if (items.length > 0) list.removeChild(items[0]);
+    }
+    function clearInventory() {
+        document.getElementById('inventory-list').innerHTML = '';
+        gameState.s1.keyInInventory = false; gameState.s1.cardInInventory = false;
+        gameState.s2.keyInInventory = false; gameState.s2.doorKeyInInventory = false;
+        gameState.s3.puzzleKeyInInventory = false; gameState.s3.chestKeyInInventory = false; gameState.s3.doorKeyInInventory = false;
+    }
+
+    function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+    // --- キーパッド (Stage 1) ---
+    function openKeypad() { gameState.passwordInput = []; clearKeypadDisplay(); showDialog('s1_doorLocked'); document.getElementById('keypad-overlay').style.display = 'flex'; }
+    function pressKey(digit) { if (gameState.passwordInput.length < 3) { gameState.passwordInput.push(digit); updateKeypadDisplay(); } }
+    function clearKeypad() { gameState.passwordInput = []; updateKeypadDisplay(); }
+    function updateKeypadDisplay() { document.getElementById('keypad-display').innerText = gameState.passwordInput.join('').padEnd(3, '-'); }
+    function clearKeypadDisplay() { document.getElementById('keypad-display').innerText = '---'; }
+    function submitCode() {
+        if (gameState.passwordInput.join('') === '512') { showDialog('s1_doorOpen'); closeModal('keypad-overlay'); winStage1(); } 
+        else { showDialog('wrongCode'); clearKeypad(); }
+    }
+
+    // --- 神経衰弱ミニゲーム (Stage 2) ---
+    let mgIcons = ['🎀', '🎀', '🍓', '🍓', '🍬', '🍬', '🧁', '🧁', '🧸', '🧸', '👻', '👻'];
+    let mgCards = []; let mgFlipped = []; let mgMatched = 0; let mgLock = false;
+    function initMiniGame() {
+        mgIcons.sort(() => Math.random() - 0.5); 
+        mgCards = []; mgFlipped = []; mgMatched = 0; mgLock = false;
+        const board = document.getElementById('minigame-board'); board.innerHTML = '';
+        for(let i=0; i<12; i++) {
+            mgCards.push({ icon: mgIcons[i], flipped: false, matched: false });
+            let cardDiv = document.createElement('div'); cardDiv.className = 'mg-card';
+            cardDiv.innerHTML = `<span>${mgIcons[i]}</span>`; cardDiv.onclick = () => flipCard(i, cardDiv); board.appendChild(cardDiv);
+        }
+    }
+    function openMiniGame() { initMiniGame(); document.getElementById('minigame-overlay').style.display = 'flex'; }
+    function flipCard(idx, el) {
+        if(mgLock || mgCards[idx].flipped || mgCards[idx].matched) return;
+        mgCards[idx].flipped = true; el.classList.add('flipped'); mgFlipped.push({idx: idx, el: el});
+        if(mgFlipped.length === 2) {
+            mgLock = true; let c1 = mgFlipped[0]; let c2 = mgFlipped[1]; let i1 = mgCards[c1.idx].icon; let i2 = mgCards[c2.idx].icon;
+            if (i1 === '👻' || i2 === '👻') {
+                showDialog('mg_dud');
+                setTimeout(() => {
+                    c1.el.classList.remove('flipped'); c2.el.classList.remove('flipped');
+                    mgCards[c1.idx].flipped = false; mgCards[c2.idx].flipped = false;
+                    mgFlipped = []; mgLock = false; showDialog('s2_table');
+                }, 1200);
+            } else if(i1 === i2) {
+                mgCards[c1.idx].matched = true; mgCards[c2.idx].matched = true; mgMatched++; mgFlipped = []; mgLock = false;
+                if(mgMatched === 5) setTimeout(() => winMiniGame(), 800);
+            } else {
+                setTimeout(() => {
+                    c1.el.classList.remove('flipped'); c2.el.classList.remove('flipped');
+                    mgCards[c1.idx].flipped = false; mgCards[c2.idx].flipped = false;
+                    mgFlipped = []; mgLock = false;
+                }, 1000);
+            }
+        }
+    }
+    function winMiniGame() {
+        closeModal('minigame-overlay'); gameState.s2.mgCleared = true; showDialog('s2_mgCleared');
+        document.getElementById('item-key-2').style.display = 'block'; 
+    }
+
+    // --- キノコ集め ヘビゲーム (Stage 3) ---
+    let sGridW = 10, sGridH = 10;
+    let snakeBody = []; let snakeDir = 'R'; let snakeFood = null; let snakeScore = 0; let snakeLoop = null; let sLockDir = false;
+    
+    function openSnakeGame() {
+        snakeBody = [44, 43, 42]; snakeDir = 'R'; snakeScore = 0; sLockDir = false;
+        document.getElementById('snake-score-display').innerText = "キノコ: 0 / 5";
+        document.getElementById('snake-overlay').style.display = 'flex';
+        renderSnakeBoard(); placeSnakeFood();
+        if(snakeLoop) clearInterval(snakeLoop);
+        snakeLoop = setInterval(updateSnake, 300);
+    }
+    function closeSnakeGame() {
+        if(snakeLoop) clearInterval(snakeLoop);
+        closeModal('snake-overlay');
+    }
+    function renderSnakeBoard() {
+        let board = document.getElementById('snake-board'); board.innerHTML = '';
+        for(let i=0; i<100; i++) {
+            let cell = document.createElement('div'); cell.className = 'snake-cell';
+            if(snakeBody[0] === i) { cell.classList.add('snake-head'); }
+            else if(snakeBody.includes(i)) { cell.classList.add('snake-body'); }
+            else if(snakeFood === i) { cell.innerText = '🍄'; cell.classList.add('snake-food'); }
+            board.appendChild(cell);
+        }
+    }
+    function placeSnakeFood() {
+        let emptyCells = [];
+        for(let i=0; i<100; i++) { if(!snakeBody.includes(i)) emptyCells.push(i); }
+        snakeFood = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+        renderSnakeBoard();
+    }
+    function changeSnakeDir(dir) {
+        if(sLockDir) return;
+        if(dir === 'U' && snakeDir !== 'D') { snakeDir = 'U'; sLockDir = true; }
+        if(dir === 'D' && snakeDir !== 'U') { snakeDir = 'D'; sLockDir = true; }
+        if(dir === 'L' && snakeDir !== 'R') { snakeDir = 'L'; sLockDir = true; }
+        if(dir === 'R' && snakeDir !== 'L') { snakeDir = 'R'; sLockDir = true; }
+    }
+    function updateSnake() {
+        let head = snakeBody[0]; let hr = Math.floor(head/sGridW); let hc = head%sGridW;
+        if(snakeDir==='U') hr--; if(snakeDir==='D') hr++; if(snakeDir==='L') hc--; if(snakeDir==='R') hc++;
+        let nextHead = hr*sGridW + hc;
+        sLockDir = false;
+        
+        if(hr<0 || hr>=sGridH || hc<0 || hc>=sGridW || snakeBody.includes(nextHead)) {
+            clearInterval(snakeLoop);
+            document.getElementById('snake-score-display').innerText = "失敗...もう一度看板を調べて！";
+            setTimeout(() => { closeSnakeGame(); showDialog("立て札にぶつかってしまった！"); }, 1500);
+            return;
+        }
+        
+        snakeBody.unshift(nextHead);
+        
+        if(nextHead === snakeFood) {
+            snakeScore++;
+            document.getElementById('snake-score-display').innerText = `キノコ: ${snakeScore} / 5`;
+            if(snakeScore >= 5) {
+                clearInterval(snakeLoop);
+                document.getElementById('snake-score-display').innerText = "クリア！光の鍵をゲット！";
+                setTimeout(() => { winSnakeGame(); }, 1500);
+            } else {
+                placeSnakeFood();
+            }
+        } else {
+            snakeBody.pop(); 
+            renderSnakeBoard();
+        }
+    }
+    function winSnakeGame() {
+        closeSnakeGame();
+        gameState.s3.snakeCleared = true;
+        document.getElementById('item-puzzleKey-3').style.display = 'block'; 
+        showDialog("試練を見事クリアした！立て札の裏から「光の鍵✨」が出てきたぞ！");
+    }
+
+    // --- マッチ3パズル (Stage 3) ---
+    const m3Size = 5;
+    const m3Icons = ['🍃', '🌸', '💧', '☀️', '🍄'];
+    let m3Grid = []; let m3Score = 0; const m3Target = 1000; let m3Selected = null; let m3Lock = false;
+
+    function startMatch3() {
+        m3Score = 0; document.getElementById('m3-score-val').innerText = m3Score; m3Grid = [];
+        for(let r=0; r<m3Size; r++) {
+            let row = [];
+            for(let c=0; c<m3Size; c++) { row.push(m3Icons[Math.floor(Math.random() * m3Icons.length)]); }
+            m3Grid.push(row);
+        }
+        renderM3(); document.getElementById('match3-overlay').style.display = 'flex';
+    }
+    function renderM3() {
+        let board = document.getElementById('match3-board'); board.innerHTML = '';
+        for(let r=0; r<m3Size; r++) {
+            for(let c=0; c<m3Size; c++) {
+                let cell = document.createElement('div'); cell.className = 'm3-cell';
+                if(m3Selected && m3Selected.r === r && m3Selected.c === c) cell.classList.add('selected');
+                cell.innerText = m3Grid[r][c] ? m3Grid[r][c] : '';
+                cell.onclick = () => handleM3Click(r, c);
+                board.appendChild(cell);
+            }
+        }
+    }
+    function handleM3Click(r, c) {
+        if(m3Lock) return;
+        if(!m3Selected) { m3Selected = {r, c}; renderM3(); } 
+        else {
+            let dr = Math.abs(m3Selected.r - r); let dc = Math.abs(m3Selected.c - c);
+            if(dr + dc === 1) { 
+                m3Lock = true; let r1 = m3Selected.r, c1 = m3Selected.c, r2 = r, c2 = c; m3Selected = null;
+                let temp = m3Grid[r1][c1]; m3Grid[r1][c1] = m3Grid[r2][c2]; m3Grid[r2][c2] = temp; renderM3();
+                setTimeout(() => {
+                    if(!processM3Matches()) {
+                        let t = m3Grid[r1][c1]; m3Grid[r1][c1] = m3Grid[r2][c2]; m3Grid[r2][c2] = t;
+                        renderM3(); m3Lock = false;
+                    }
+                }, 300);
+            } else { m3Selected = {r, c}; renderM3(); }
+        }
+    }
+    function processM3Matches() {
+        let matched = [];
+        for(let r=0; r<m3Size; r++) {
+            for(let c=0; c<m3Size-2; c++) {
+                let v = m3Grid[r][c];
+                if(v && v === m3Grid[r][c+1] && v === m3Grid[r][c+2]) { matched.push({r,c}, {r,c:c+1}, {r,c:c+2}); }
+            }
+        }
+        for(let c=0; c<m3Size; c++) {
+            for(let r=0; r<m3Size-2; r++) {
+                let v = m3Grid[r][c];
+                if(v && v === m3Grid[r+1][c] && v === m3Grid[r+2][c]) { matched.push({r,c}, {r:r+1,c}, {r:r+2,c}); }
+            }
+        }
+        if(matched.length === 0) return false;
+
+        let uniqueMatches = [];
+        matched.forEach(m => { if(!uniqueMatches.find(u => u.r===m.r && u.c===m.c)) uniqueMatches.push(m); });
+        
+        m3Score += uniqueMatches.length * 10;
+        document.getElementById('m3-score-val').innerText = m3Score;
+
+        uniqueMatches.forEach(m => m3Grid[m.r][m.c] = null);
+        renderM3(); 
+
+        setTimeout(() => {
+            for(let c=0; c<m3Size; c++) {
+                let col = [];
+                for(let r=0; r<m3Size; r++) { if(m3Grid[r][c] !== null) col.push(m3Grid[r][c]); }
+                while(col.length < m3Size) col.unshift(m3Icons[Math.floor(Math.random()*m3Icons.length)]);
+                for(let r=0; r<m3Size; r++) m3Grid[r][c] = col[r];
+            }
+            renderM3();
+            if(m3Score >= m3Target) { setTimeout(() => winMatch3(), 600); } 
+            else { setTimeout(() => { if(!processM3Matches()) m3Lock = false; }, 400); }
+        }, 400);
+        return true;
+    }
+    function winMatch3() {
+        closeModal('match3-overlay'); gameState.s3.puzzleCleared = true; showDialog('s3_puzzleCleared');
+        document.getElementById('item-chestKey-3').style.display = 'block'; 
+    }
+
+    // --- ステージクリアと遷移 ---
+    function winStage1() {
+        document.querySelectorAll('.s1-item').forEach(el => { el.onclick = null; el.style.cursor = 'default'; });
+        document.getElementById('item-door-1').style.background = "#0f172a";
+        document.getElementById('item-door-1').style.boxShadow = "0 0 100px #34d399, inset 0 0 50px #059669";
+        
+        setTimeout(() => {
+            showDialog('s1_escapeWin');
+            const player = document.getElementById('player-char');
+            const shadow = document.getElementById('player-shadow');
+            player.style.transition = 'all 1.5s ease-in'; shadow.style.transition = 'all 1.5s ease-in';
+            player.style.left = '185px'; player.style.top = '360px'; 
+            shadow.style.left = '185px'; shadow.style.top = '360px'; 
+            player.style.transform = 'translate(-50%, -100%) scale(0.1)'; player.style.opacity = '0'; shadow.style.opacity = '0';
+            
+            setTimeout(() => { transitionToStage2(); }, 1500);
+        }, 1500);
+    }
+
+    function transitionToStage2() {
+        const overlay = document.getElementById('fade-overlay');
+        overlay.style.display = 'block';
+        setTimeout(() => { overlay.style.opacity = '1'; }, 50); 
+        
+        setTimeout(() => {
+            gameState.currentStage = 2;
+            
+            document.querySelectorAll('.s1-item, .s3-item').forEach(el => el.style.display = 'none');
+            document.getElementById('item-door-2').style.display = 'block';
+            document.getElementById('item-painting-2').style.display = 'flex';
+            document.getElementById('item-table-2').style.display = 'block';
+            document.getElementById('item-box-2').style.display = 'block';
+            
+            const sceneBg = document.getElementById('scene-background');
+            sceneBg.classList.remove('bg-stage1', 'bg-stage3'); sceneBg.classList.add('bg-stage2');
+            document.getElementById('keypad').classList.add('fancy-theme'); 
+            
+            const player = document.getElementById('player-char');
+            const shadow = document.getElementById('player-shadow');
+            player.style.transition = 'none'; shadow.style.transition = 'none';
+            player.style.left = '400px'; player.style.top = '380px';
+            shadow.style.left = '400px'; shadow.style.top = '380px';
+            player.style.transform = 'translate(-50%, -100%) scale(1)';
+            player.style.opacity = '1'; shadow.style.opacity = '1';
+            
+            clearInventory();
+            
+            setTimeout(() => {
+                player.style.transition = 'left 0.6s ease-out, top 0.6s ease-out';
+                shadow.style.transition = 'left 0.6s ease-out, top 0.6s ease-out';
+                overlay.style.opacity = '0'; 
+                setTimeout(() => { overlay.style.display = 'none'; showDialog('s2_start'); }, 1500);
+            }, 100);
+        }, 1500);
+    }
+
+    function winStage2() {
+        document.querySelectorAll('.s2-item').forEach(el => { el.onclick = null; el.style.cursor = 'default'; });
+        document.getElementById('item-door-2').style.background = "#fff";
+        document.getElementById('item-door-2').style.boxShadow = "0 0 100px #fff, inset 0 0 50px #f8bbd0";
+        
+        setTimeout(() => {
+            showDialog('s2_escapeWin');
+            const player = document.getElementById('player-char');
+            const shadow = document.getElementById('player-shadow');
+            player.style.transition = 'all 2s ease-in'; shadow.style.transition = 'all 2s ease-in';
+            player.style.left = '185px'; player.style.top = '360px'; 
+            shadow.style.left = '185px'; shadow.style.top = '360px'; 
+            player.style.transform = 'translate(-50%, -100%) scale(0.1)'; player.style.opacity = '0'; shadow.style.opacity = '0';
+            player.style.filter = 'drop-shadow(0 0 50px #fff) brightness(2)';
+            
+            setTimeout(() => { transitionToStage3(); }, 1500);
+        }, 1500);
+    }
+
+    function transitionToStage3() {
+        const overlay = document.getElementById('fade-overlay');
+        overlay.style.display = 'block';
+        setTimeout(() => { overlay.style.opacity = '1'; }, 50); 
+        
+        setTimeout(() => {
+            gameState.currentStage = 3;
+            
+            document.querySelectorAll('.s1-item, .s2-item').forEach(el => el.style.display = 'none');
+            document.getElementById('item-door-3').style.display = 'block';
+            document.getElementById('item-sign-3').style.display = 'block';
+            document.getElementById('item-tree-3').style.display = 'block';
+            document.getElementById('item-box-3').style.display = 'block';
+            
+            const sceneBg = document.getElementById('scene-background');
+            sceneBg.classList.remove('bg-stage1', 'bg-stage2'); sceneBg.classList.add('bg-stage3');
+            
+            const player = document.getElementById('player-char');
+            const shadow = document.getElementById('player-shadow');
+            player.style.transition = 'none'; shadow.style.transition = 'none';
+            player.style.left = '400px'; player.style.top = '380px';
+            shadow.style.left = '400px'; shadow.style.top = '380px';
+            player.style.transform = 'translate(-50%, -100%) scale(1)';
+            player.style.opacity = '1'; shadow.style.opacity = '1';
+            player.style.filter = 'drop-shadow(0px 20px 20px rgba(6,78,59,0.6))';
+            
+            clearInventory();
+            
+            setTimeout(() => {
+                player.style.transition = 'left 0.6s ease-out, top 0.6s ease-out';
+                shadow.style.transition = 'left 0.6s ease-out, top 0.6s ease-out';
+                overlay.style.opacity = '0'; 
+                setTimeout(() => { overlay.style.display = 'none'; showDialog('s3_start'); }, 1500);
+            }, 100);
+        }, 1500);
+    }
+
+    function winStage3() {
+        document.querySelectorAll('.s3-item').forEach(el => { if(el.onclick) el.onclick = null; el.style.cursor = 'default'; });
+        document.getElementById('item-door-3').style.background = "#fff";
+        document.getElementById('item-door-3').style.boxShadow = "0 0 100px #fde047, inset 0 0 50px #fff";
+        
+        setTimeout(() => {
+            showDialog('s3_escapeWin');
+            const player = document.getElementById('player-char');
+            const shadow = document.getElementById('player-shadow');
+            player.style.transition = 'all 3s ease-in'; shadow.style.transition = 'all 3s ease-in';
+            player.style.left = '185px'; player.style.top = '360px'; 
+            shadow.style.left = '185px'; shadow.style.top = '360px'; 
+            player.style.transform = 'translate(-50%, -100%) scale(0.1)'; player.style.opacity = '0'; shadow.style.opacity = '0';
+            player.style.filter = 'drop-shadow(0 0 80px #fff) brightness(3)';
+            
+            setTimeout(() => { showClearScreen(); }, 2500);
+        }, 1500);
+    }
+
+    function showClearScreen() {
+        const clearScreen = document.getElementById('clear-screen');
+        clearScreen.style.display = 'flex';
+        
+        for(let i=0; i<50; i++) {
+            let confetti = document.createElement('div');
+            confetti.className = 'confetti';
+            confetti.style.left = Math.random() * 100 + '%';
+            confetti.style.backgroundColor = ['#ef4444', '#3b82f6', '#22c55e', '#eab308', '#ec4899'][Math.floor(Math.random() * 5)];
+            confetti.style.animationDuration = (Math.random() * 3 + 2) + 's';
+            confetti.style.animationDelay = Math.random() * 2 + 's';
+            clearScreen.appendChild(confetti);
+        }
+        
+        setTimeout(() => { clearScreen.style.opacity = '1'; }, 100);
+    }
+
+</script>
+
+</body>
+</html>
